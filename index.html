@@ -2,7 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>
+  if (localStorage.getItem("splice_onboarded")) {
+    document.documentElement.classList.add("onboarded");
+  }
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0" />
+<meta name="theme-color" content="#14100e" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Splice" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="manifest.json" />
 <title>Splice — blend two photos into one</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,76 +32,126 @@
       <p class="tagline">Two rolls. One print.</p>
     </header>
 
-    <main class="bench">
-      <section class="loader-rack" aria-label="Load photos and choose a process">
-        <div class="mode-tabs" role="tablist" aria-label="Choose mode">
-          <button type="button" class="mode-tab" data-mode="classic" role="tab" aria-selected="true">Two rolls</button>
-          <button type="button" class="mode-tab" data-mode="solo" role="tab" aria-selected="false">Solo + AI scene</button>
-        </div>
+    <div class="screens">
+      <section class="screen" data-screen="create" aria-label="Create a print">
+        <main class="bench">
+          <section class="loader-rack" aria-label="Load photos and choose a process">
+            <div class="mode-tabs" role="tablist" aria-label="Choose mode">
+              <button type="button" class="mode-tab" data-mode="classic" role="tab" aria-selected="true">Two rolls</button>
+              <button type="button" class="mode-tab" data-mode="solo" role="tab" aria-selected="false">Solo + AI scene</button>
+            </div>
 
-        <div class="roll" data-roll="a">
-          <div class="sprockets" aria-hidden="true"></div>
-          <label class="roll-slot" for="fileA">
-            <input type="file" id="fileA" accept="image/*" hidden />
-            <span class="roll-face">
-              <span class="roll-label">Roll A</span>
-              <span class="roll-hint">Choose a photo</span>
-            </span>
-            <img class="roll-thumb" alt="" />
-          </label>
-          <div class="sprockets" aria-hidden="true"></div>
-        </div>
+            <div class="roll" data-roll="a">
+              <div class="sprockets" aria-hidden="true"></div>
+              <label class="roll-slot" for="fileA">
+                <input type="file" id="fileA" accept="image/*" hidden />
+                <span class="roll-face">
+                  <span class="roll-label">Roll A</span>
+                  <span class="roll-hint">Choose a photo</span>
+                </span>
+                <img class="roll-thumb" alt="" />
+              </label>
+              <div class="sprockets" aria-hidden="true"></div>
+            </div>
 
-        <div class="roll" data-roll="b" data-mode-panel="classic">
-          <div class="sprockets" aria-hidden="true"></div>
-          <label class="roll-slot" for="fileB">
-            <input type="file" id="fileB" accept="image/*" hidden />
-            <span class="roll-face">
-              <span class="roll-label">Roll B</span>
-              <span class="roll-hint">Choose a photo</span>
-            </span>
-            <img class="roll-thumb" alt="" />
-          </label>
-          <div class="sprockets" aria-hidden="true"></div>
-        </div>
+            <div class="roll" data-roll="b" data-mode-panel="classic">
+              <div class="sprockets" aria-hidden="true"></div>
+              <label class="roll-slot" for="fileB">
+                <input type="file" id="fileB" accept="image/*" hidden />
+                <span class="roll-face">
+                  <span class="roll-label">Roll B</span>
+                  <span class="roll-hint">Choose a photo</span>
+                </span>
+                <img class="roll-thumb" alt="" />
+              </label>
+              <div class="sprockets" aria-hidden="true"></div>
+            </div>
 
-        <div class="process-control" data-mode-panel="solo" hidden>
-          <label for="sceneStyle">Scene style</label>
-          <select id="sceneStyle">
-            <option value="moody-forest">Moody forest</option>
-            <option value="neon-city">Neon city</option>
-            <option value="dreamy-clouds">Dreamy clouds</option>
-            <option value="vintage-film">Vintage film</option>
-            <option value="golden-desert">Golden hour desert</option>
-            <option value="storm-sea">Storm at sea</option>
-          </select>
-        </div>
+            <div class="process-control" data-mode-panel="solo" hidden>
+              <label>Trending</label>
+              <div class="preset-row" role="group" aria-label="One-tap style presets">
+                <button type="button" class="preset-chip" data-preset="toy-figurine">Toy figurine</button>
+                <button type="button" class="preset-chip" data-preset="ballroom-1920s">1920s ballroom</button>
+                <button type="button" class="preset-chip" data-preset="y2k-camcorder">Y2K camcorder</button>
+              </div>
+              <div class="panel-divider"><span>or build a custom scene</span></div>
+              <label for="sceneStyle">Scene style</label>
+              <select id="sceneStyle">
+                <option value="moody-forest">Moody forest</option>
+                <option value="neon-city">Neon city</option>
+                <option value="dreamy-clouds">Dreamy clouds</option>
+                <option value="vintage-film">Vintage film</option>
+                <option value="golden-desert">Golden hour desert</option>
+                <option value="storm-sea">Storm at sea</option>
+              </select>
+            </div>
 
-        <div class="process-control">
-          <label for="process">Process</label>
-          <select id="process">
-            <option value="splatter">Splatter — torn edges, fade to white</option>
-            <option value="double-exposure">Double exposure</option>
-            <option value="silhouette">Silhouette fill</option>
-            <option value="color-pop">Color pop</option>
-            <option value="mirror">Mirror symmetry</option>
-            <option value="gradient-fade">Gradient fade merge</option>
-            <option value="duotone">Duotone grade</option>
-          </select>
-          <button id="develop" type="button" disabled>Develop print</button>
-          <p class="rack-status" id="rackStatus">Load two rolls to develop.</p>
-        </div>
+            <div class="process-control">
+              <label for="process">Process</label>
+              <select id="process">
+                <option value="splatter">Splatter — torn edges, fade to white</option>
+                <option value="double-exposure">Double exposure</option>
+                <option value="silhouette">Silhouette fill</option>
+                <option value="color-pop">Color pop</option>
+                <option value="mirror">Mirror symmetry</option>
+                <option value="gradient-fade">Gradient fade merge</option>
+                <option value="duotone">Duotone grade</option>
+              </select>
+              <button id="develop" type="button" disabled>Develop print</button>
+              <p class="rack-status" id="rackStatus">Load two rolls to develop.</p>
+            </div>
+          </section>
+
+          <section class="darkroom-print" aria-label="Print preview">
+            <div class="print-frame">
+              <canvas id="preview" width="1200" height="1200"></canvas>
+              <p class="print-empty" id="printEmpty">Load two rolls, choose a process, develop.</p>
+            </div>
+            <div class="print-actions">
+              <button id="share" class="action-btn" type="button" disabled>Share</button>
+              <button id="download" class="action-btn primary" type="button" disabled>Save print</button>
+            </div>
+          </section>
+        </main>
       </section>
 
-      <section class="darkroom-print" aria-label="Print preview">
-        <div class="print-frame">
-          <canvas id="preview" width="1200" height="1200"></canvas>
-          <p class="print-empty" id="printEmpty">Load two rolls, choose a process, develop.</p>
+      <section class="screen" data-screen="gallery" hidden aria-label="Your recent prints">
+        <div class="gallery-header">
+          <h2>Gallery</h2>
+          <p class="gallery-sub">Your last few prints, saved on this device.</p>
         </div>
-        <button id="download" class="download-btn" type="button" disabled>Save print</button>
+        <div class="gallery-grid" id="galleryGrid"></div>
+        <p class="gallery-empty" id="galleryEmpty">Nothing developed yet — your prints will show up here.</p>
       </section>
-    </main>
+    </div>
+
+    <nav class="tab-bar" aria-label="Sections">
+      <button type="button" class="tab-btn" data-tab="create" aria-selected="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+        <span>Create</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="gallery" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>
+        <span>Gallery</span>
+      </button>
+    </nav>
   </div>
+
+  <div id="onboarding" class="onboarding" role="dialog" aria-modal="true" aria-label="Welcome to Splice">
+    <div class="onboarding-card">
+      <div class="onboarding-demo" aria-hidden="true">
+        <div class="demo-tile demo-a"></div>
+        <div class="demo-sign">+</div>
+        <div class="demo-tile demo-b"></div>
+        <div class="demo-sign">=</div>
+        <div class="demo-tile demo-result"></div>
+      </div>
+      <h2>Two photos become one.</h2>
+      <p>Load two rolls — or one photo and an AI-generated scene — pick a process, and develop a print.</p>
+      <button type="button" id="onboardingDismiss">Get started</button>
+    </div>
+  </div>
+
   <script src="script.js"></script>
 </body>
 </html>

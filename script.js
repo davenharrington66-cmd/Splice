@@ -1,5 +1,7 @@
 (() => {
   const SIZE = 1200;
+  const HISTORY_KEY = "splice_history";
+  const HISTORY_MAX = 6;
 
   const state = { mode: "classic", imgA: null, imgB: null, developed: false, busy: false };
 
@@ -9,12 +11,32 @@
   const processSelect = document.getElementById("process");
   const developBtn = document.getElementById("develop");
   const downloadBtn = document.getElementById("download");
+  const shareBtn = document.getElementById("share");
   const canvas = document.getElementById("preview");
   const ctx = canvas.getContext("2d");
   const printEmpty = document.getElementById("printEmpty");
   const rackStatus = document.getElementById("rackStatus");
   const modeTabs = document.querySelectorAll(".mode-tab");
   const modePanels = document.querySelectorAll("[data-mode-panel]");
+  const presetChips = document.querySelectorAll(".preset-chip");
+  const tabButtons = document.querySelectorAll(".tab-btn");
+  const screens = document.querySelectorAll(".screen");
+  const galleryGrid = document.getElementById("galleryGrid");
+  const galleryEmpty = document.getElementById("galleryEmpty");
+  const onboarding = document.getElementById("onboarding");
+  const onboardingDismiss = document.getElementById("onboardingDismiss");
+
+  function prefersReducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function withViewTransition(apply) {
+    if (document.startViewTransition && !prefersReducedMotion()) {
+      document.startViewTransition(apply);
+    } else {
+      apply();
+    }
+  }
 
   function loadImage(file) {
     return new Promise((resolve, reject) => {
@@ -53,6 +75,10 @@
     });
     developBtn.textContent = mode === "solo" ? "Generate & develop" : "Develop print";
     updateStatus();
+  }
+
+  function setPresetsDisabled(disabled) {
+    presetChips.forEach((chip) => { chip.disabled = disabled; });
   }
 
   function updateStatus() {
@@ -294,39 +320,63 @@
     },
   };
 
-  function generateScene(styleKey) {
-    return fetch("/api/generate", {
+  function blobToImage(blob) {
+    const url = URL.createObjectURL(blob);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Image failed to load."));
+      };
+      img.src = url;
+    });
+  }
+
+  async function requestGeneration(payload) {
+    const response = await fetch("/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ style: styleKey }),
-    }).then(async (response) => {
-      if (!response.ok) {
-        const message = await response.text().catch(() => "");
-        throw new Error(message || `Scene generation failed (${response.status}).`);
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-          URL.revokeObjectURL(url);
-          resolve(img);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error("Generated scene image failed to load."));
-        };
-        img.src = url;
-      });
+      body: JSON.stringify(payload),
     });
+    if (!response.ok) {
+      const message = await response.text().catch(() => "");
+      throw new Error(message || `Request failed (${response.status}).`);
+    }
+    const blob = await response.blob();
+    return blobToImage(blob);
+  }
+
+  function generateScene(styleKey) {
+    return requestGeneration({ mode: "scene", style: styleKey });
+  }
+
+  function imageToBase64(img, maxDim) {
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d").drawImage(img, 0, 0, w, h);
+    return c.toDataURL("image/jpeg", 0.85).split(",")[1];
   }
 
   function paint() {
     effects[processSelect.value](state.imgA, state.imgB);
+    finishPrint();
+  }
+
+  function finishPrint() {
     state.developed = true;
     canvas.dataset.developed = "true";
     printEmpty.dataset.hidden = "true";
     downloadBtn.disabled = false;
+    shareBtn.disabled = false;
+    saveToHistory();
   }
 
   async function develop() {
@@ -342,6 +392,7 @@
     if (!state.imgA) return;
     state.busy = true;
     developBtn.disabled = true;
+    setPresetsDisabled(true);
     rackStatus.textContent = "Generating scene…";
     try {
       state.imgB = await generateScene(sceneStyle.value);
@@ -352,6 +403,29 @@
       rackStatus.textContent = err.message || "Scene generation failed. Try again.";
     } finally {
       state.busy = false;
+      setPresetsDisabled(false);
+      developBtn.disabled = !state.imgA;
+    }
+  }
+
+  async function runPreset(presetKey) {
+    if (!state.imgA || state.busy) return;
+    state.busy = true;
+    setPresetsDisabled(true);
+    developBtn.disabled = true;
+    rackStatus.textContent = "Transforming…";
+    try {
+      const base64 = imageToBase64(state.imgA, 1024);
+      const img = await requestGeneration({ mode: "style", style: presetKey, image: base64 });
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      drawCover(ctx, img, 0, 0, SIZE, SIZE);
+      finishPrint();
+      rackStatus.textContent = "Ready to generate.";
+    } catch (err) {
+      rackStatus.textContent = err.message || "Transform failed. Try again.";
+    } finally {
+      state.busy = false;
+      setPresetsDisabled(false);
       developBtn.disabled = !state.imgA;
     }
   }
@@ -363,13 +437,170 @@
     link.click();
   }
 
+  function buildWatermarkedDataUrl() {
+    const [c, wctx] = newLayer();
+    wctx.drawImage(canvas, 0, 0);
+
+    const pad = SIZE * 0.04;
+    const dotR = SIZE * 0.01;
+    const fontSize = Math.round(SIZE * 0.028);
+    wctx.font = `600 ${fontSize}px "IBM Plex Mono", monospace`;
+    wctx.textBaseline = "middle";
+    const label = "SPLICE";
+    const textWidth = wctx.measureText(label).width;
+    const totalWidth = dotR * 2 + 8 + textWidth;
+    const x = SIZE - pad - totalWidth;
+    const y = SIZE - pad;
+
+    wctx.save();
+    wctx.shadowColor = "rgba(0,0,0,0.45)";
+    wctx.shadowBlur = SIZE * 0.006;
+    wctx.fillStyle = "#e8432c";
+    wctx.beginPath();
+    wctx.arc(x + dotR, y, dotR, 0, Math.PI * 2);
+    wctx.fill();
+    wctx.shadowBlur = SIZE * 0.004;
+    wctx.fillStyle = "rgba(255,255,255,0.92)";
+    wctx.fillText(label, x + dotR * 2 + 8, y + 1);
+    wctx.restore();
+
+    return c.toDataURL("image/png");
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const [header, base64] = dataUrl.split(",");
+    const mime = header.match(/:(.*?);/)[1];
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  async function share() {
+    if (!state.developed) return;
+    const blob = dataUrlToBlob(buildWatermarkedDataUrl());
+    const file = new File([blob], "splice-print.png", { type: "image/png" });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Splice" });
+      } catch (err) {
+        /* user cancelled the share sheet */
+      }
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.download = "splice-print.png";
+    link.href = url;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function readHistory() {
+    try {
+      return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function saveToHistory() {
+    const dim = 480;
+    const c = document.createElement("canvas");
+    c.width = dim;
+    c.height = dim;
+    c.getContext("2d").drawImage(canvas, 0, 0, dim, dim);
+    const dataUrl = c.toDataURL("image/jpeg", 0.82);
+
+    const history = [{ src: dataUrl, ts: Date.now() }, ...readHistory()].slice(0, HISTORY_MAX);
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (err) {
+      /* storage full or unavailable; skip persisting */
+    }
+    renderGallery();
+  }
+
+  function renderGallery() {
+    const history = readHistory();
+    galleryEmpty.hidden = history.length > 0;
+    galleryGrid.innerHTML = "";
+    history.forEach((entry, index) => {
+      const item = document.createElement("div");
+      item.className = "gallery-item";
+
+      const img = document.createElement("img");
+      img.src = entry.src;
+      img.alt = "Saved Splice print";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gallery-download";
+      btn.textContent = "Save";
+      btn.addEventListener("click", () => {
+        const link = document.createElement("a");
+        link.download = `splice-print-${index + 1}.jpg`;
+        link.href = entry.src;
+        link.click();
+      });
+
+      item.appendChild(img);
+      item.appendChild(btn);
+      galleryGrid.appendChild(item);
+    });
+  }
+
+  function setScreen(name) {
+    withViewTransition(() => {
+      screens.forEach((screen) => {
+        screen.hidden = screen.dataset.screen !== name;
+      });
+      tabButtons.forEach((tab) => {
+        tab.setAttribute("aria-selected", String(tab.dataset.tab === name));
+      });
+    });
+  }
+
+  function dismissOnboarding() {
+    document.documentElement.classList.add("onboarded");
+    try {
+      localStorage.setItem("splice_onboarded", "1");
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
   wireRoll(fileA, "imgA");
   wireRoll(fileB, "imgB");
   developBtn.addEventListener("click", develop);
   downloadBtn.addEventListener("click", download);
+  shareBtn.addEventListener("click", share);
+
   modeTabs.forEach((tab) => {
     tab.addEventListener("click", () => setMode(tab.dataset.mode));
   });
 
+  presetChips.forEach((chip) => {
+    chip.addEventListener("click", () => runPreset(chip.dataset.preset));
+  });
+
+  tabButtons.forEach((tab) => {
+    tab.addEventListener("click", () => setScreen(tab.dataset.tab));
+  });
+
+  onboardingDismiss.addEventListener("click", dismissOnboarding);
+  onboarding.addEventListener("click", (event) => {
+    if (event.target === onboarding) dismissOnboarding();
+  });
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+
   setMode("classic");
+  renderGallery();
 })();
