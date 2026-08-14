@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Splice — blend two photos into one</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="darkroom">
+    <div class="safelight-glow" aria-hidden="true"></div>
+
+    <header class="console">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>Splice</h1>
+      </div>
+      <p class="tagline">Two rolls. One print.</p>
+    </header>
+
+    <main class="bench">
+      <section class="loader-rack" aria-label="Load photos and choose a process">
+        <div class="roll" data-roll="a">
+          <div class="sprockets" aria-hidden="true"></div>
+          <label class="roll-slot" for="fileA">
+            <input type="file" id="fileA" accept="image/*" hidden />
+            <span class="roll-face">
+              <span class="roll-label">Roll A</span>
+              <span class="roll-hint">Choose a photo</span>
+            </span>
+            <img class="roll-thumb" alt="" />
+          </label>
+          <div class="sprockets" aria-hidden="true"></div>
+        </div>
+
+        <div class="roll" data-roll="b">
+          <div class="sprockets" aria-hidden="true"></div>
+          <label class="roll-slot" for="fileB">
+            <input type="file" id="fileB" accept="image/*" hidden />
+            <span class="roll-face">
+              <span class="roll-label">Roll B</span>
+              <span class="roll-hint">Choose a photo</span>
+            </span>
+            <img class="roll-thumb" alt="" />
+          </label>
+          <div class="sprockets" aria-hidden="true"></div>
+        </div>
+
+        <div class="process-control">
+          <label for="process">Process</label>
+          <select id="process">
+            <option value="splatter">Splatter — torn edges, fade to white</option>
+            <option value="double-exposure">Double exposure</option>
+            <option value="silhouette">Silhouette fill</option>
+            <option value="color-pop">Color pop</option>
+            <option value="mirror">Mirror symmetry</option>
+            <option value="gradient-fade">Gradient fade merge</option>
+            <option value="duotone">Duotone grade</option>
+          </select>
+          <button id="develop" type="button" disabled>Develop print</button>
+          <p class="rack-status" id="rackStatus">Load two rolls to develop.</p>
+        </div>
+      </section>
+
+      <section class="darkroom-print" aria-label="Print preview">
+        <div class="print-frame">
+          <canvas id="preview" width="1200" height="1200"></canvas>
+          <p class="print-empty" id="printEmpty">Load two rolls, choose a process, develop.</p>
+        </div>
+        <button id="download" class="download-btn" type="button" disabled>Save print</button>
+      </section>
+    </main>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
