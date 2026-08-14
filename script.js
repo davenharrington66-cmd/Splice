@@ -1,10 +1,11 @@
 (() => {
   const SIZE = 1200;
 
-  const state = { imgA: null, imgB: null, developed: false };
+  const state = { mode: "classic", imgA: null, imgB: null, developed: false, busy: false };
 
   const fileA = document.getElementById("fileA");
   const fileB = document.getElementById("fileB");
+  const sceneStyle = document.getElementById("sceneStyle");
   const processSelect = document.getElementById("process");
   const developBtn = document.getElementById("develop");
   const downloadBtn = document.getElementById("download");
@@ -12,6 +13,8 @@
   const ctx = canvas.getContext("2d");
   const printEmpty = document.getElementById("printEmpty");
   const rackStatus = document.getElementById("rackStatus");
+  const modeTabs = document.querySelectorAll(".mode-tab");
+  const modePanels = document.querySelectorAll("[data-mode-panel]");
 
   function loadImage(file) {
     return new Promise((resolve, reject) => {
@@ -40,15 +43,36 @@
     });
   }
 
+  function setMode(mode) {
+    state.mode = mode;
+    modeTabs.forEach((tab) => {
+      tab.setAttribute("aria-selected", String(tab.dataset.mode === mode));
+    });
+    modePanels.forEach((panel) => {
+      panel.hidden = panel.dataset.modePanel !== mode;
+    });
+    developBtn.textContent = mode === "solo" ? "Generate & develop" : "Develop print";
+    updateStatus();
+  }
+
   function updateStatus() {
-    const ready = state.imgA && state.imgB;
-    developBtn.disabled = !ready;
-    if (!state.imgA && !state.imgB) {
-      rackStatus.textContent = "Load two rolls to develop.";
-    } else if (!state.imgA || !state.imgB) {
-      rackStatus.textContent = "Load the second roll to develop.";
+    if (state.busy) return;
+    if (state.mode === "solo") {
+      const ready = Boolean(state.imgA);
+      developBtn.disabled = !ready;
+      rackStatus.textContent = ready
+        ? "Ready to generate."
+        : "Load a roll to generate a scene around it.";
     } else {
-      rackStatus.textContent = "Ready to develop.";
+      const ready = state.imgA && state.imgB;
+      developBtn.disabled = !ready;
+      if (!state.imgA && !state.imgB) {
+        rackStatus.textContent = "Load two rolls to develop.";
+      } else if (!state.imgA || !state.imgB) {
+        rackStatus.textContent = "Load the second roll to develop.";
+      } else {
+        rackStatus.textContent = "Ready to develop.";
+      }
     }
   }
 
@@ -270,13 +294,66 @@
     },
   };
 
-  function develop() {
-    if (!state.imgA || !state.imgB) return;
+  function generateScene(styleKey) {
+    return fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ style: styleKey }),
+    }).then(async (response) => {
+      if (!response.ok) {
+        const message = await response.text().catch(() => "");
+        throw new Error(message || `Scene generation failed (${response.status}).`);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve(img);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Generated scene image failed to load."));
+        };
+        img.src = url;
+      });
+    });
+  }
+
+  function paint() {
     effects[processSelect.value](state.imgA, state.imgB);
     state.developed = true;
     canvas.dataset.developed = "true";
     printEmpty.dataset.hidden = "true";
     downloadBtn.disabled = false;
+  }
+
+  async function develop() {
+    if (state.busy) return;
+
+    if (state.mode === "classic") {
+      if (!state.imgA || !state.imgB) return;
+      paint();
+      updateStatus();
+      return;
+    }
+
+    if (!state.imgA) return;
+    state.busy = true;
+    developBtn.disabled = true;
+    rackStatus.textContent = "Generating scene…";
+    try {
+      state.imgB = await generateScene(sceneStyle.value);
+      rackStatus.textContent = "Developing…";
+      paint();
+      rackStatus.textContent = "Ready to generate.";
+    } catch (err) {
+      rackStatus.textContent = err.message || "Scene generation failed. Try again.";
+    } finally {
+      state.busy = false;
+      developBtn.disabled = !state.imgA;
+    }
   }
 
   function download() {
@@ -290,4 +367,9 @@
   wireRoll(fileB, "imgB");
   developBtn.addEventListener("click", develop);
   downloadBtn.addEventListener("click", download);
+  modeTabs.forEach((tab) => {
+    tab.addEventListener("click", () => setMode(tab.dataset.mode));
+  });
+
+  setMode("classic");
 })();

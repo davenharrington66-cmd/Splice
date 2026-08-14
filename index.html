@@ -23,6 +23,11 @@
 
     <main class="bench">
       <section class="loader-rack" aria-label="Load photos and choose a process">
+        <div class="mode-tabs" role="tablist" aria-label="Choose mode">
+          <button type="button" class="mode-tab" data-mode="classic" role="tab" aria-selected="true">Two rolls</button>
+          <button type="button" class="mode-tab" data-mode="solo" role="tab" aria-selected="false">Solo + AI scene</button>
+        </div>
+
         <div class="roll" data-roll="a">
           <div class="sprockets" aria-hidden="true"></div>
           <label class="roll-slot" for="fileA">
@@ -36,7 +41,7 @@
           <div class="sprockets" aria-hidden="true"></div>
         </div>
 
-        <div class="roll" data-roll="b">
+        <div class="roll" data-roll="b" data-mode-panel="classic">
           <div class="sprockets" aria-hidden="true"></div>
           <label class="roll-slot" for="fileB">
             <input type="file" id="fileB" accept="image/*" hidden />
@@ -47,6 +52,18 @@
             <img class="roll-thumb" alt="" />
           </label>
           <div class="sprockets" aria-hidden="true"></div>
+        </div>
+
+        <div class="process-control" data-mode-panel="solo" hidden>
+          <label for="sceneStyle">Scene style</label>
+          <select id="sceneStyle">
+            <option value="moody-forest">Moody forest</option>
+            <option value="neon-city">Neon city</option>
+            <option value="dreamy-clouds">Dreamy clouds</option>
+            <option value="vintage-film">Vintage film</option>
+            <option value="golden-desert">Golden hour desert</option>
+            <option value="storm-sea">Storm at sea</option>
+          </select>
         </div>
 
         <div class="process-control">
